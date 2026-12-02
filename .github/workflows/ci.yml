@@ -27,7 +27,7 @@ on:
         default: ""
 
 env:
-  JOLT_VERSION: ${{ inputs.jolt-version || '0.8.24' }}
+  JOLT_VERSION: ${{ inputs.jolt-version || '0.8.32' }}
 
 jobs:
   test:
