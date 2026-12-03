@@ -24,8 +24,8 @@
   (invoke [this lcb rcb]
     (sub this lcb rcb))
 
-  IComparable
-  (-compare [this that]
+  Comparable
+  (compareTo [this that]
     (if (identical? this that)
       0 (if (lt (.-ranks this) (.-ranks that))
           -1 +1))))
