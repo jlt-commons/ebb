@@ -52,7 +52,28 @@
   (:require [jolt.scheme :as scheme]
             [jolt.fibers :as fib]))
 
-(def ^:private callcc (scheme/proc "call-with-current-continuation"))
+;; --- the binding stack -------------------------------------------------------
+;; `binding` pushes a frame and pops it in a `finally`, a winder that runs on the
+;; way out and does nothing on the way in. A jump out of a driver's `binding` and
+;; back therefore pops that frame twice: once when k is entered, again when the
+;; driver leaves the `binding`. The second pop took some other caller's frame
+;; without a word up to jolt 0.8.35, and since 0.8.36 it throws "Pop without
+;; matching push" once the stack runs out. So each side of a jump puts back the
+;; stack it had: the driver after start and resume, the extent after suspend.
+(def ^:private binding-stack
+  "Jolt's stack of dynamic binding frames: no args reads it, one arg sets it."
+  (scheme/proc "dyn-binding-stack"))
+
+(def ^:private raw-callcc (scheme/proc "call-with-current-continuation"))
+
+(defn- callcc
+  "Scheme's call/cc, with the binding stack put back as it was at the capture
+  each time the continuation returns."
+  [f]
+  (let [stack (binding-stack)
+        r     (raw-callcc f)]
+    (binding-stack stack)
+    r))
 
 ;; --- the finally guard -------------------------------------------------------
 ;; Re-entering a continuation re-runs any dynamic-wind after-thunk between the

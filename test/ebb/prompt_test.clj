@@ -109,3 +109,30 @@
       (.join th)
       (is (= ::p/wrong-fiber (deref out 5000 :timeout))
           "resuming from another thread must be refused even when neither side is a fiber"))))
+
+(def ^:dynamic *driver* :root)
+(def ^:dynamic *extent* :root)
+
+(deftest a-resume-leaves-the-drivers-bindings-alone
+  (testing "resuming inside a binding the prompt did not start in"
+    (let [pr   (p/prompt)
+          r    (p/start pr (fn [] (let [x (p/suspend pr :fork)] [x *driver*])))
+          k    (p/continuation r)
+          seen (binding [*driver* :outer]
+                 (binding [*driver* :inner]
+                   (let [a (p/payload (p/resume pr k 1))
+                         b (p/payload (p/resume pr k 2))]
+                     [a b *driver*])))]
+      ;; the branch sees the bindings it was captured under, the driver its own
+      (is (= [[1 :root] [2 :root] :inner] seen))
+      (is (= :root *driver*)))))
+
+(deftest a-resumed-extent-keeps-the-bindings-it-started-under
+  (testing "the start's binding has exited by the time k is resumed"
+    (let [pr (p/prompt)
+          r  (binding [*extent* :start]
+               (p/start pr (fn [] (let [x (p/suspend pr :fork)] [x *extent*]))))
+          k  (p/continuation r)]
+      (is (= [1 :start] (p/payload (p/resume pr k 1))))
+      (is (= [2 :start] (p/payload (p/resume pr k 2))))
+      (is (= :root *extent*)))))
